@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scoot Range">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Scoot Range</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--brand:#0f6b5c;--ink:#1c2321;--mute:#5c6663;--line:#e3e7e5;--bg:#fff;--soft:#f3f6f5;--ok:#1f9d55;--warn:#d98e04;--bad:#d64545;
+ --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+#map{position:fixed;inset:0}
+/* top bar */
+.top{position:fixed;z-index:600;left:10px;right:10px;top:calc(var(--st) + 10px);display:flex;gap:8px}
+.top input{flex:1;font-size:16px;padding:12px 14px;border:0;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.18);background:#fff;color:var(--ink)}
+.top input:focus{outline:2px solid var(--brand)}
+/* floating buttons */
+.fab{position:fixed;z-index:600;right:10px;top:calc(var(--st) + 70px);display:flex;flex-direction:column;gap:8px}
+.fab button{width:48px;height:48px;border-radius:14px;border:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:20px;color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.fab button.on{background:var(--brand);color:#fff}
+/* bottom sheet */
+.sheet{position:fixed;z-index:700;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.15);
+ display:flex;flex-direction:column;max-height:78vh;transition:transform .25s ease;padding-bottom:var(--sb)}
+.sheet.min{transform:translateY(calc(100% - 178px - var(--sb)))}
+.grab{border:0;background:none;padding:10px 0 4px;width:100%;cursor:pointer}
+.grab span{display:block;width:40px;height:5px;border-radius:3px;background:#cfd6d3;margin:0 auto}
+.status{margin:2px 14px 8px;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14px;display:flex;gap:10px;align-items:center}
+.status b{font-variant-numeric:tabular-nums}
+.rng{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:0 14px 8px;font-size:13px;color:var(--mute)}
+.rng input{width:100%;accent-color:var(--brand);height:28px}
+.rng b{color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:600 13px inherit;font-family:inherit;color:var(--ink);display:flex;gap:6px;align-items:center;cursor:pointer}
+.chip[aria-pressed=false]{opacity:.4}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.scroll-area{overflow-y:auto;border-top:1px solid var(--line);flex:1}
+#list{list-style:none;margin:0;padding:0 8px 4px}
+#list li{display:grid;grid-template-columns:12px 1fr auto;gap:2px 10px;padding:11px 8px;border-bottom:1px solid var(--soft);cursor:pointer}
+#list .nm{font-weight:600}
+#list .d{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#list .meta{grid-column:2/4;font-size:12.5px;color:var(--mute)}
+.bat{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:6px;color:#fff;white-space:nowrap}
+.foot{font-size:11.5px;color:var(--mute);padding:10px 14px 16px}
+/* popups */
+.leaflet-popup-content{margin:12px 14px;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.pop h3{margin:0 0 4px;font-size:15px}.pop p{margin:3px 0;color:#444}
+.pop a,.pop button{display:inline-block;margin-top:8px;font:600 14px inherit;font-family:inherit;color:var(--brand);background:none;border:0;padding:0;cursor:pointer;text-decoration:none}
+.pop button.del{color:var(--bad);margin-left:14px}
+.home-pin{background:var(--brand);color:#fff;border:3px solid #fff;border-radius:50%;box-shadow:0 1px 6px rgba(0,0,0,.35);display:grid;place-items:center;font-size:15px}
+.me-pin{background:#1a73e8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 7px rgba(26,115,232,.25)}
+/* add-spot dialog */
+.toast{position:fixed;z-index:800;left:50%;transform:translateX(-50%);top:calc(var(--st) + 72px);background:var(--ink);color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;display:none;max-width:86vw;text-align:center}
+.dlg{position:fixed;z-index:900;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end}
+.dlg.open{display:flex}
+.dlg form{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--sb));display:grid;gap:12px}
+.dlg h2{margin:0;font-size:18px}
+.dlg input,.dlg select{font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px;width:100%;background:#fff;color:var(--ink)}
+.dlg .row{display:flex;gap:10px}
+.dlg button{flex:1;font:600 16px inherit;font-family:inherit;padding:13px;border-radius:12px;border:0;cursor:pointer}
+.dlg .ok{background:var(--brand);color:#fff}.dlg .no{background:var(--soft);color:var(--ink)}
+.legend{background:#fff;padding:8px 10px;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.18);font-size:11.5px;line-height:1.5}
+.legend i{display:inline-block;width:16px;border-top:3px dashed;vertical-align:middle;margin-right:5px}
+.leaflet-top.leaflet-left{top:calc(var(--st) + 62px)}
+@media(min-width:900px){
+ .sheet{left:12px;right:auto;bottom:12px;width:380px;border-radius:18px;max-height:calc(100vh - 100px)}
+ .sheet.min{transform:none}
+ .top{right:auto;width:380px}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="top"><input id="q" type="search" placeholder="Search coffee, thrift, H-E-B…" aria-label="Search places"></div>
+<div class="fab">
+  <button id="track" type="button" aria-label="Track my location" title="Track me">◎</button>
+  <button id="home" type="button" aria-label="Back to home" title="Home">⌂</button>
+  <button id="add" type="button" aria-label="Add a spot" title="Add a spot">＋</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<section class="sheet min" id="sheet" aria-label="Places and range">
+  <button class="grab" id="grab" type="button" aria-label="Show or hide the list"><span></span></button>
+  <div class="status" id="status">Tap ◎ to see how far you are from home.</div>
+  <label class="rng">Range <input id="rng" type="range" min="8" max="34" step="1" value="21"> <b id="rngv">21 mi</b></label>
+  <div class="chips" id="chips"></div>
+  <div class="scroll-area"><ul id="list"></ul>
+  <div class="foot">Battery % = round trip by road ÷ your range setting. Cold weather, top speed and the uphill ride home cut range. Default 21 mi is the E3 Pro owner-reported average. Pins marked “approx.” are hand-placed.</div></div>
+</section>
+
+<div class="dlg" id="dlg">
+  <form id="addForm">
+    <h2>Save this spot</h2>
+    <input id="spotName" placeholder="Name (e.g. Work, Sarah's place)" required maxlength="60">
+    <select id="spotCat"></select>
+    <div class="row"><button type="button" class="no" id="cancel">Cancel</button><button type="submit" class="ok">Save</button></div>
+  </form>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const HOME=[30.17543,-97.79865];
+const MI=1609.34, ROAD=1.25;
+const CATS={
+  mine:{label:'My spots',color:'#e0457b'},
+  coffee:{label:'Coffee',color:'#8b5a2b'},
+  craft:{label:'Craft',color:'#c2185b'},
+  thrift:{label:'Thrift',color:'#7b3fbf'},
+  grocery:{label:'Groceries',color:'#1f9d55'},
+  shop:{label:'Shopping',color:'#1a73e8'},
+  fun:{label:'Parks & hangouts',color:'#e67e22'}
+};
+const BASE=[
+ {n:'Goodwill – Southpark Meadows',c:'thrift',a:'9111 S 1st St',ll:[30.1712,-97.7990],road:.4,approx:1},
+ {n:'Mary Moore Searight Park',c:'fun',a:'907 W Slaughter Ln',ll:[30.17386,-97.80655],road:.7,t:'Paved loop + trails'},
+ {n:'Switchback Coffee & Beer',c:'coffee',a:'220 Ralph Ablanedo Dr (inside Crux Climbing)',ll:[30.17436,-97.78995],road:.8},
+ {n:'Stouthaus Coffee @ The Thicket',c:'coffee',a:'7800 S 1st St',ll:[30.18448,-97.79230],road:.9},
+ {n:'Talisman Coffee (trailer)',c:'coffee',a:'8504 S Congress Ave',ll:[30.17083,-97.78623],road:1.1},
+ {n:'H-E-B (S Congress)',c:'grocery',a:'8801 S Congress Ave',ll:[30.16486,-97.78785],road:1.2},
+ {n:'Southpark Meadows',c:'shop',a:'9500 S I-35 Frontage Rd',ll:[30.1635,-97.7860],road:1.4,approx:1,t:'Slaughter Ln east is a busy road'},
+ {n:'Hobby Lobby',c:'craft',a:'9600 S I-35 Frontage Rd Ste L',ll:[30.1620,-97.7880],road:1.5,approx:1,t:'Slaughter Ln east is a busy road'},
+ {n:'H-E-B (Slaughter & Manchaca)',c:'grocery',a:'2110 W Slaughter Ln',ll:[30.17381,-97.82569],road:1.8,t:'Protected bike lane on Slaughter'},
+ {n:'Rush Coffee',c:'coffee',a:'10037 Manchaca Rd',ll:[30.17174,-97.82433],road:2.0,t:'Protected bike lane on Slaughter'},
+ {n:'Latina Supermarket',c:'grocery',a:'512 W Stassney Ln',ll:[30.20773,-97.77979],road:3.0},
+ {n:'Thrift Town',c:'thrift',a:'5700 Manchaca Rd',ll:[30.21430,-97.79971],road:3.3},
+ {n:'Knit ATX (yarn shop)',c:'craft',a:'8103 Brodie Ln #9',ll:[30.20250,-97.83755],road:3.5},
+ {n:'St. Elmo district',c:'fun',a:'440 E St Elmo Rd',ll:[30.21543,-97.76275],road:4.0},
+ {n:'Uncommon Objects',c:'thrift',a:'1602 Fortview Rd',ll:[30.22892,-97.78316],road:4.4},
+ {n:'Chic Chic Cafe',c:'coffee',a:'4101 S 1st St',ll:[30.22559,-97.76996],road:4.6},
+ {n:'Michaels (Sunset Valley)',c:'craft',a:'5400 Brodie Ln',ll:[30.22985,-97.82029],road:5.0},
+ {n:'Thrift @ The Warehouse + Buffalo Exchange',c:'thrift',a:'3820 / 3804 S Congress Ave',ll:[30.22526,-97.76265],road:5.0},
+ {n:'Summer Moon (S 1st)',c:'coffee',a:'3115 S 1st St',ll:[30.23349,-97.76499],road:5.3},
+ {n:'Alice Poulain (paper & gifts)',c:'craft',a:'2214 S 1st St',ll:[30.24429,-97.75787],road:6.5},
+ {n:'Black Cat Coffee',c:'coffee',a:'603 W Live Oak St',ll:[30.24444,-97.75779],road:6.5},
+ {n:'Sightseer (vintage)',c:'thrift',a:'1905 S 1st St',ll:[30.24646,-97.75633],road:6.5},
+ {n:'South Congress core',c:'fun',a:'~1500 S Congress Ave',ll:[30.24889,-97.75002],road:7.0,t:'Short steep hills on side streets'},
+ {n:'Zilker Park',c:'fun',a:'2100 Barton Springs Rd',ll:[30.26607,-97.76733],road:8.0},
+ {n:'Lady Bird Lake (S 1st bridge)',c:'fun',a:'S 1st St bridge',ll:[30.2622,-97.7505],road:7.8,approx:1,t:'No e-scooters on the hike-and-bike trail; bridges are OK'}
+];
+const RINGS=[{mi:2,label:'2 mi · errands',color:'#1f9d55'},{mi:4,label:'4 mi · easy trip',color:'#d98e04'},{mi:6,label:'6 mi · full charge',color:'#d64545'}];
+
+const $=id=>document.getElementById(id);
+const hav=(a,b)=>{const r=x=>x*Math.PI/180,R=3958.8,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const toast=(m,ms=2600)=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);if(ms)toast.h=setTimeout(()=>t.style.display='none',ms)};
+
+let range=store.get('range',21);
+let mine=store.get('mySpots',[]);
+const on=new Set(Object.keys(CATS));
+let P=[];
+
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView(HOME,12);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+RINGS.forEach(r=>L.circle(HOME,{radius:r.mi*MI,color:r.color,weight:2,dashArray:'6 6',fillOpacity:.03,interactive:false}).addTo(map));
+const reach=L.circle(HOME,{radius:1,color:'#0f6b5c',weight:3,fill:false,interactive:false}).addTo(map);
+L.polyline([[30.17381,-97.82569],[30.17386,-97.80655],[30.1739,-97.7999]],{color:'#0f6b5c',weight:6,opacity:.5}).addTo(map).bindTooltip('Slaughter Ln protected bike lanes');
+L.marker(HOME,{icon:L.divIcon({className:'home-pin',html:'⌂',iconSize:[32,32]}),zIndexOffset:1000}).addTo(map).bindPopup('<div class="pop"><h3>Home</h3><p>The James on South First<br>8800 S 1st St</p></div>');
+const lg=L.control({position:'topleft'});
+lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML=RINGS.map(r=>`<div><i style="border-color:${r.color}"></i>${r.label}</div>`).join('')+'<div><i style="border-color:#0f6b5c;border-top-style:solid"></i>round-trip reach</div>';return d};
+lg.addTo(map);
+
+const layer=L.layerGroup().addTo(map);
+const markers={};
+const bat=road=>{const pct=Math.round(road*2/range*100);return {pct,col:pct<50?'#1f9d55':pct<80?'#d98e04':'#d64545'}};
+const gmaps=p=>p.c==='mine'?`https://www.google.com/maps/dir/?api=1&destination=${p.ll[0]},${p.ll[1]}&travelmode=bicycling`:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.a.replace(/\(.*\)/,'')+', Austin, TX')+'&travelmode=bicycling';
+const popup=p=>{const b=bat(p.road);const mins=Math.round(p.road/13*60);return `<div class="pop"><h3>${esc(p.n)}</h3>${p.a?`<p>${esc(p.a)}${p.approx?' <em>(approx.)</em>':''}</p>`:''}<p><b>${p.road.toFixed(1)} mi</b> by road · ~${mins} min each way</p><p>Round trip: <span class="bat" style="background:${b.col}">${b.pct}% battery</span></p>${p.t?`<p>⚠ ${esc(p.t)}</p>`:''}<a href="${gmaps(p)}" target="_blank" rel="noopener">Bike directions →</a>${p.c==='mine'?`<button class="del" data-del="${esc(p.id)}" type="button">Delete</button>`:''}</div>`};
+
+function build(){
+  P=[...BASE.map((p,i)=>({...p,id:'b'+i})),...mine.map(m=>({...m,c:'mine',road:+(hav(HOME,m.ll)*ROAD).toFixed(1)}))].sort((a,b)=>a.road-b.road);
+  layer.clearLayers();
+  for(const k in markers)delete markers[k];
+  P.forEach(p=>{
+    const m=L.circleMarker(p.ll,{radius:p.c==='mine'?10:8,color:'#fff',weight:2,fillColor:CATS[p.c].color,fillOpacity:1});
+    m.bindPopup(()=>popup(p));
+    markers[p.id]=m;
+  });
+  render();
+}
+function render(){
+  const s=$('q').value.trim().toLowerCase();
+  const vis=P.filter(p=>on.has(p.c)&&(!s||(p.n+' '+(p.a||'')+' '+CATS[p.c].label).toLowerCase().includes(s)));
+  layer.clearLayers();vis.forEach(p=>layer.addLayer(markers[p.id]));
+  $('list').innerHTML=vis.length?vis.map(p=>{const b=bat(p.road);return `<li data-id="${esc(p.id)}"><span class="dot" style="background:${CATS[p.c].color};margin-top:6px"></span><span class="nm">${esc(p.n)}</span><span class="d">${p.road.toFixed(1)} mi</span><span class="meta">${esc(p.a||'Saved spot')} · round trip <span class="bat" style="background:${b.col}">${b.pct}%</span></span></li>`}).join(''):'<li style="cursor:default"><span></span><span class="meta">Nothing matches. Try another word or turn a category back on.</span></li>';
+}
+
+$('chips').innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="true"><span class="dot" style="background:${v.color}"></span>${v.label}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;on.has(k)?on.delete(k):on.add(k);b.setAttribute('aria-pressed',on.has(k));render()});
+$('q').addEventListener('input',()=>{render();if($('q').value)$('sheet').classList.remove('min')});
+$('grab').addEventListener('click',()=>$('sheet').classList.toggle('min'));
+$('list').addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const p=P.find(x=>x.id===li.dataset.id);if(!p)return;
+  if(innerWidth<900)$('sheet').classList.add('min');map.flyTo(p.ll,15,{duration:.6});setTimeout(()=>markers[p.id].openPopup(),650)});
+
+const setRange=()=>{range=+$('rng').value;$('rngv').textContent=range+' mi';reach.setRadius(range/2/ROAD*MI);store.set('range',range);render();updateStatus()};
+$('rng').value=range;$('rng').addEventListener('input',setRange);
+
+// live tracking
+let watch=null,me=null,meLL=null;
+function updateStatus(){
+  if(!meLL){$('status').innerHTML=watch!=null?'Finding you…':'Tap ◎ to see how far you are from home.';return}
+  const d=hav(HOME,meLL),road=d*ROAD,pct=Math.round(road/range*100);
+  const col=pct<35?'var(--ok)':pct<60?'var(--warn)':'var(--bad)';
+  $('status').innerHTML=d<0.08?'<span>⌂</span><span>You’re home. Plug it in!</span>':`<span class="dot" style="background:${col};width:12px;height:12px"></span><span><b>${road.toFixed(1)} mi</b> home by road · needs about <b>${pct}%</b> battery to get back</span>`;
+}
+$('track').addEventListener('click',()=>{
+  if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null;meLL=null;if(me){me.remove();me=null}$('track').classList.remove('on');updateStatus();return}
+  if(!('geolocation' in navigator)){toast('Location isn’t available on this device.');return}
+  $('track').classList.add('on');updateStatus();let first=true;
+  watch=navigator.geolocation.watchPosition(pos=>{
+    meLL=[pos.coords.latitude,pos.coords.longitude];
+    if(!me)me=L.marker(meLL,{icon:L.divIcon({className:'me-pin',iconSize:[18,18]}),zIndexOffset:1100}).addTo(map);else me.setLatLng(meLL);
+    if(first){map.flyTo(meLL,15,{duration:.6});first=false}
+    updateStatus();
+  },()=>{toast('Location is blocked. Allow it in Settings to use tracking.');navigator.geolocation.clearWatch(watch);watch=null;$('track').classList.remove('on');updateStatus()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+});
+$('home').addEventListener('click',()=>map.flyTo(HOME,14,{duration:.6}));
+
+// add a spot
+let adding=false,pendingLL=null;
+$('spotCat').innerHTML='<option value="">Just a spot</option>'+Object.entries(CATS).filter(([k])=>k!=='mine').map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
+$('add').addEventListener('click',()=>{adding=!adding;$('add').classList.toggle('on',adding);adding?toast('Tap the map where you want the spot',0):$('toast').style.display='none'});
+map.on('click',e=>{if(!adding)return;pendingLL=[+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)];$('toast').style.display='none';$('dlg').classList.add('open');setTimeout(()=>$('spotName').focus(),50)});
+const closeDlg=()=>{$('dlg').classList.remove('open');$('addForm').reset();adding=false;$('add').classList.remove('on')};
+$('cancel').addEventListener('click',closeDlg);
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('spotName').value.trim();if(!n||!pendingLL)return;
+  const kind=$('spotCat').value;const spot={id:'m'+Date.now(),n,ll:pendingLL,a:kind?CATS[kind].label:''};
+  mine.push(spot);store.set('mySpots',mine);closeDlg();build();toast('Saved “'+n+'”');setTimeout(()=>markers[spot.id]&&markers[spot.id].openPopup(),100)});
+map.getContainer().addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const id=b.dataset.del;mine=mine.filter(m=>m.id!==id);store.set('mySpots',mine);map.closePopup();build();toast('Spot deleted')});
+
+build();setRange();
+
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
