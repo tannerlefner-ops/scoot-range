@@ -259,24 +259,39 @@ const BBOX=[-98.05,30.0,-97.5,30.52]; // Austin area: minLon,minLat,maxLon,maxLa
 const fromPhoton=j=>(j.features||[]).map(f=>{const p=f.properties||{};const street=[p.housenumber,p.street].filter(Boolean).join(' ');
   return {name:p.name||street||'Unnamed place',addr:[p.name?street:'',p.city||p.district||''].filter(Boolean).join(', '),ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]]}});
 const fromNominatim=j=>j.map(r=>{const parts=String(r.display_name||'').split(',').map(x=>x.trim());
-  return {name:r.name||parts[0],addr:parts.slice(r.name?1:1,4).join(', '),ll:[+r.lat,+r.lon]}});
+  let rest=parts.slice(1);if(/^\d+[A-Za-z]?$/.test(rest[0]||'')&&rest[1])rest=[rest[0]+' '+rest[1],...rest.slice(2)];return {name:r.name||parts[0],addr:rest.filter(x=>!/County$|^Texas$|^United States$|^\d{5}$/.test(x)).slice(0,2).join(', '),ll:[+r.lat,+r.lon]}});
+let searchErr='';
+async function getJSON(url,ms=8000){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),ms);
+  try{const r=await fetch(url,{signal:ctl.signal,cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+  catch(e){throw new Error(e.name==='AbortError'?'timed out':(e.message||'network error'))}
+  finally{clearTimeout(t)}
+}
 async function findPlaces(q){
-  try{
-    const u=`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${HOME[0]}&lon=${HOME[1]}&bbox=${BBOX.join(',')}&limit=8&lang=en`;
-    const r=await fetch(u);if(r.ok){const res=fromPhoton(await r.json());if(res.length)return res}
-  }catch(e){}
-  const u=`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&bounded=1&viewbox=${BBOX[0]},${BBOX[3]},${BBOX[2]},${BBOX[1]}&q=${encodeURIComponent(q)}`;
-  const r=await fetch(u,{headers:{'Accept-Language':'en'}});if(!r.ok)throw new Error('search failed');return fromNominatim(await r.json());
+  const enc=encodeURIComponent(q),errs=[];
+  const tries=[
+    ['Photon',`https://photon.komoot.io/api/?q=${enc}&lat=${HOME[0]}&lon=${HOME[1]}&limit=15`,fromPhoton],
+    ['Nominatim',`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&viewbox=${BBOX[0]},${BBOX[3]},${BBOX[2]},${BBOX[1]}&bounded=1&q=${enc}`,fromNominatim],
+    ['Nominatim (wide)',`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&q=${enc}${/austin|tx|texas/i.test(q)?'':'%2C%20Austin%2C%20TX'}`,fromNominatim]
+  ];
+  for(const [name,url,parse] of tries){
+    try{
+      const res=parse(await getJSON(url)).filter(p=>isFinite(p.ll[0])&&isFinite(p.ll[1])&&hav(HOME,p.ll)<40);
+      if(res.length){searchErr='';return res}
+      errs.push(name+': 0 nearby');
+    }catch(e){errs.push(name+': '+e.message)}
+  }
+  searchErr=errs.join(' · ');return [];
 }
 async function runSearch(){
   const q=$('spotQuery').value.trim();if(q.length<2){$('findMsg').textContent='Type a business name or address.';return}
   $('findMsg').textContent='Searching…';$('results').innerHTML='';$('findBtn').disabled=true;
   try{
-    found=(await findPlaces(q)).filter(p=>isFinite(p.ll[0])&&isFinite(p.ll[1])).sort((a,b)=>hav(HOME,a.ll)-hav(HOME,b.ll));
-    if(!found.length){$('findMsg').textContent='No matches. Try fewer words, add the street, or drop a pin instead.';return}
+    found=(await findPlaces(q)).sort((a,b)=>hav(HOME,a.ll)-hav(HOME,b.ll)).filter((p,i,a)=>a.findIndex(x=>hav(x.ll,p.ll)<0.03&&x.name===p.name)===i).slice(0,10);
+    if(!found.length){$('findMsg').textContent='No matches. Try fewer words, add the street, or drop a pin instead.'+(searchErr?' ('+searchErr+')':'');return}
     $('findMsg').textContent='Closest matches first. Tap one:';
     $('results').innerHTML=found.map((p,i)=>`<li><button type="button" data-i="${i}"><b>${esc(p.name)}</b><span>${esc(p.addr||'Austin area')} · ${(hav(HOME,p.ll)*ROAD).toFixed(1)} mi by road</span></button></li>`).join('');
-  }catch(e){$('findMsg').textContent='Search isn’t reachable right now. Check your connection, or drop a pin instead.'}
+  }catch(e){$('findMsg').textContent='Search hit an error ('+(e.message||e)+'). Drop a pin instead for now.'}
   finally{$('findBtn').disabled=false}
 }
 $('findBtn').addEventListener('click',runSearch);
