@@ -1,6 +1,6 @@
 // Scoot Range service worker: app shell cached, map tiles cached as you browse.
-const SHELL = 'scoot-shell-v1';
-const TILES = 'scoot-tiles-v1';
+const SHELL = 'scoot-shell-v2';
+const TILES = 'scoot-tiles-v2';
 const MAX_TILES = 600;
 const ASSETS = [
   './',
@@ -35,7 +35,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
 
   // Map tiles: network first, fall back to cache (works offline in areas already viewed)
-  if (url.hostname.endsWith('basemaps.cartocdn.com')) {
+  if (url.hostname === 'tile.openstreetmap.org') {
     e.respondWith(
       fetch(e.request).then(res => {
         const copy = res.clone();

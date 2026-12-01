@@ -162,7 +162,7 @@ const on=new Set(Object.keys(CATS));
 let P=[];
 
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView(HOME,12);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
 RINGS.forEach(r=>L.circle(HOME,{radius:r.mi*MI,color:r.color,weight:2,dashArray:'6 6',fillOpacity:.03,interactive:false}).addTo(map));
 const reach=L.circle(HOME,{radius:1,color:'#0f6b5c',weight:3,fill:false,interactive:false}).addTo(map);
 L.polyline([[30.17381,-97.82569],[30.17386,-97.80655],[30.1739,-97.7999]],{color:'#0f6b5c',weight:6,opacity:.5}).addTo(map).bindTooltip('Slaughter Ln protected bike lanes');
