@@ -69,6 +69,15 @@ body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-seri
 .dlg .row{display:flex;gap:10px}
 .dlg button{flex:1;font:600 16px inherit;font-family:inherit;padding:13px;border-radius:12px;border:0;cursor:pointer}
 .dlg .ok{background:var(--brand);color:#fff}.dlg .no{background:var(--soft);color:var(--ink)}
+.dlg form{max-height:85vh;overflow-y:auto}
+.dlg .step{display:grid;gap:10px}.dlg [hidden]{display:none!important}
+.dlg .find{flex:none;padding:0 18px}
+.hint{margin:0;font-size:13px;color:var(--mute)}
+.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.results li button{width:100%;text-align:left;background:var(--soft);color:var(--ink);padding:11px 12px;border-radius:12px;font:15px/1.35 inherit;font-family:inherit;display:grid;gap:2px}
+.results li b{font-weight:600}.results li span{font-size:12.5px;color:var(--mute)}
+.dlg .link{background:none;color:var(--brand);padding:6px 0;text-align:left;font-size:14px;flex:none}
+.picked{margin:0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14px}
 .legend{background:#fff;padding:8px 10px;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.18);font-size:11.5px;line-height:1.5}
 .legend i{display:inline-block;width:16px;border-top:3px dashed;vertical-align:middle;margin-right:5px}
 .leaflet-top.leaflet-left{top:calc(var(--st) + 62px)}
@@ -99,11 +108,20 @@ body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-seri
 </section>
 
 <div class="dlg" id="dlg">
-  <form id="addForm">
-    <h2>Save this spot</h2>
-    <input id="spotName" placeholder="Name (e.g. Work, Sarah's place)" required maxlength="60">
-    <select id="spotCat"></select>
-    <div class="row"><button type="button" class="no" id="cancel">Cancel</button><button type="submit" class="ok">Save</button></div>
+  <form id="addForm" novalidate>
+    <h2 id="dlgTitle">Add a spot</h2>
+    <div id="findStep" class="step">
+      <div class="row"><input id="spotQuery" type="search" placeholder="Business name or address" autocomplete="off" enterkeyhint="search"><button type="button" class="ok find" id="findBtn">Search</button></div>
+      <p class="hint" id="findMsg">Searches the Austin area. Try “Epoch Coffee” or “1600 S Congress”.</p>
+      <ul class="results" id="results"></ul>
+      <button type="button" class="link" id="pinInstead">Can’t find it? Drop a pin on the map instead</button>
+    </div>
+    <div id="saveStep" class="step" hidden>
+      <p class="picked" id="picked"></p>
+      <input id="spotName" placeholder="Name (e.g. Work, a friend’s place)" maxlength="60">
+      <select id="spotCat"></select>
+    </div>
+    <div class="row"><button type="button" class="no" id="cancel">Cancel</button><button type="submit" class="ok" id="saveBtn" hidden>Save</button></div>
   </form>
 </div>
 
@@ -226,16 +244,52 @@ $('track').addEventListener('click',()=>{
 });
 $('home').addEventListener('click',()=>map.flyTo(HOME,14,{duration:.6}));
 
-// add a spot
-let adding=false,pendingLL=null;
-$('spotCat').innerHTML='<option value="">Just a spot</option>'+Object.entries(CATS).filter(([k])=>k!=='mine').map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
-$('add').addEventListener('click',()=>{adding=!adding;$('add').classList.toggle('on',adding);adding?toast('Tap the map where you want the spot',0):$('toast').style.display='none'});
-map.on('click',e=>{if(!adding)return;pendingLL=[+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)];$('toast').style.display='none';$('dlg').classList.add('open');setTimeout(()=>$('spotName').focus(),50)});
-const closeDlg=()=>{$('dlg').classList.remove('open');$('addForm').reset();adding=false;$('add').classList.remove('on')};
+// add a spot: search by name/address, or drop a pin
+let adding=false,pendingLL=null,pendingAddr='',found=[];
+$('spotCat').innerHTML='<option value="">Category: just a spot</option>'+Object.entries(CATS).filter(([k])=>k!=='mine').map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
+const showStep=save=>{$('findStep').hidden=save;$('saveStep').hidden=!save;$('saveBtn').hidden=!save;$('dlgTitle').textContent=save?'Save this spot':'Add a spot'};
+const openDlg=save=>{showStep(save);$('dlg').classList.add('open');setTimeout(()=>(save?$('spotName'):$('spotQuery')).focus(),60)};
+const closeDlg=()=>{$('dlg').classList.remove('open');$('addForm').reset();$('results').innerHTML='';$('findMsg').textContent='Searches the Austin area. Try “Epoch Coffee” or “1600 S Congress”.';adding=false;pendingLL=null;pendingAddr='';$('add').classList.remove('on');$('toast').style.display='none'};
+$('add').addEventListener('click',()=>{if(adding){closeDlg();return}openDlg(false)});
+$('pinInstead').addEventListener('click',()=>{$('dlg').classList.remove('open');adding=true;$('add').classList.add('on');toast('Tap the map where you want the spot',0)});
+map.on('click',e=>{if(!adding)return;pendingLL=[+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)];pendingAddr='';$('toast').style.display='none';
+  $('picked').textContent='Dropped pin · '+(hav(HOME,pendingLL)*ROAD).toFixed(1)+' mi from home by road';openDlg(true)});
+
+const BBOX=[-98.05,30.0,-97.5,30.52]; // Austin area: minLon,minLat,maxLon,maxLat
+const fromPhoton=j=>(j.features||[]).map(f=>{const p=f.properties||{};const street=[p.housenumber,p.street].filter(Boolean).join(' ');
+  return {name:p.name||street||'Unnamed place',addr:[p.name?street:'',p.city||p.district||''].filter(Boolean).join(', '),ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]]}});
+const fromNominatim=j=>j.map(r=>{const parts=String(r.display_name||'').split(',').map(x=>x.trim());
+  return {name:r.name||parts[0],addr:parts.slice(r.name?1:1,4).join(', '),ll:[+r.lat,+r.lon]}});
+async function findPlaces(q){
+  try{
+    const u=`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${HOME[0]}&lon=${HOME[1]}&bbox=${BBOX.join(',')}&limit=8&lang=en`;
+    const r=await fetch(u);if(r.ok){const res=fromPhoton(await r.json());if(res.length)return res}
+  }catch(e){}
+  const u=`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&bounded=1&viewbox=${BBOX[0]},${BBOX[3]},${BBOX[2]},${BBOX[1]}&q=${encodeURIComponent(q)}`;
+  const r=await fetch(u,{headers:{'Accept-Language':'en'}});if(!r.ok)throw new Error('search failed');return fromNominatim(await r.json());
+}
+async function runSearch(){
+  const q=$('spotQuery').value.trim();if(q.length<2){$('findMsg').textContent='Type a business name or address.';return}
+  $('findMsg').textContent='Searching…';$('results').innerHTML='';$('findBtn').disabled=true;
+  try{
+    found=(await findPlaces(q)).filter(p=>isFinite(p.ll[0])&&isFinite(p.ll[1])).sort((a,b)=>hav(HOME,a.ll)-hav(HOME,b.ll));
+    if(!found.length){$('findMsg').textContent='No matches. Try fewer words, add the street, or drop a pin instead.';return}
+    $('findMsg').textContent='Closest matches first. Tap one:';
+    $('results').innerHTML=found.map((p,i)=>`<li><button type="button" data-i="${i}"><b>${esc(p.name)}</b><span>${esc(p.addr||'Austin area')} · ${(hav(HOME,p.ll)*ROAD).toFixed(1)} mi by road</span></button></li>`).join('');
+  }catch(e){$('findMsg').textContent='Search isn’t reachable right now. Check your connection, or drop a pin instead.'}
+  finally{$('findBtn').disabled=false}
+}
+$('findBtn').addEventListener('click',runSearch);
+$('results').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const p=found[+b.dataset.i];
+  pendingLL=[+p.ll[0].toFixed(5),+p.ll[1].toFixed(5)];pendingAddr=p.addr||'';
+  $('spotName').value=p.name.slice(0,60);$('picked').textContent=(p.addr?p.addr+' · ':'')+(hav(HOME,p.ll)*ROAD).toFixed(1)+' mi from home by road';openDlg(true)});
 $('cancel').addEventListener('click',closeDlg);
-$('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('spotName').value.trim();if(!n||!pendingLL)return;
-  const kind=$('spotCat').value;const spot={id:'m'+Date.now(),n,ll:pendingLL,a:kind?CATS[kind].label:''};
-  mine.push(spot);store.set('mySpots',mine);closeDlg();build();toast('Saved “'+n+'”');setTimeout(()=>markers[spot.id]&&markers[spot.id].openPopup(),100)});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();
+  if($('saveStep').hidden){runSearch();return}
+  const n=$('spotName').value.trim();if(!n){$('spotName').focus();return}if(!pendingLL)return;
+  const kind=$('spotCat').value;const label=kind?CATS[kind].label:'';
+  const spot={id:'m'+Date.now(),n,ll:pendingLL,a:[pendingAddr,label].filter(Boolean).join(' · ')};
+  mine.push(spot);store.set('mySpots',mine);closeDlg();build();map.flyTo(spot.ll,15,{duration:.6});toast('Saved “'+n+'”');setTimeout(()=>markers[spot.id]&&markers[spot.id].openPopup(),700)});
 map.getContainer().addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const id=b.dataset.del;mine=mine.filter(m=>m.id!==id);store.set('mySpots',mine);map.closePopup();build();toast('Spot deleted')});
 
 build();setRange();
