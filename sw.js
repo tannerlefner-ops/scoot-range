@@ -1,5 +1,5 @@
 // Scoot Range service worker: app shell cached, map tiles cached as you browse.
-const SHELL = 'scoot-shell-v4';
+const SHELL = 'scoot-shell-v5';
 const TILES = 'scoot-tiles-v2';
 const MAX_TILES = 600;
 const ASSETS = [

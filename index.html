@@ -14,114 +14,113 @@
 <title>Scoot Range</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--brand:#0f6b5c;--ink:#1c2321;--mute:#5c6663;--line:#e3e7e5;--bg:#fff;--soft:#f3f6f5;--ok:#1f9d55;--warn:#d98e04;--bad:#d64545;
+:root{--brand:#0f6b5c;--ink:#1c2321;--mute:#5c6663;--line:#e3e7e5;--bg:#fff;--soft:#f3f6f5;--ok:#1f9d55;--warn:#d98e04;--bad:#d64545;--pin:#e0457b;
  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden}
 body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+button{font-family:inherit}
 #map{position:fixed;inset:0}
-/* top bar */
-.top{position:fixed;z-index:600;left:10px;right:10px;top:calc(var(--st) + 10px);display:flex;gap:8px}
-.top input{flex:1;font-size:16px;padding:12px 14px;border:0;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.18);background:#fff;color:var(--ink)}
-.top input:focus{outline:2px solid var(--brand)}
-/* floating buttons */
-.fab{position:fixed;z-index:600;right:10px;top:calc(var(--st) + 70px);display:flex;flex-direction:column;gap:8px}
+.fab{position:fixed;z-index:600;right:10px;top:calc(var(--st) + 10px);display:flex;flex-direction:column;gap:8px}
 .fab button{width:48px;height:48px;border-radius:14px;border:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:20px;color:var(--ink);cursor:pointer;display:grid;place-items:center}
 .fab button.on{background:var(--brand);color:#fff}
 /* bottom sheet */
 .sheet{position:fixed;z-index:700;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.15);
- display:flex;flex-direction:column;max-height:78vh;transition:transform .25s ease;padding-bottom:var(--sb)}
-.sheet.min{transform:translateY(calc(100% - 178px - var(--sb)))}
+ display:flex;flex-direction:column;height:78vh;transition:transform .25s ease;padding-bottom:var(--sb)}
+.sheet.min{transform:translateY(calc(100% - 236px - var(--sb)))}
 .grab{border:0;background:none;padding:10px 0 4px;width:100%;cursor:pointer}
 .grab span{display:block;width:40px;height:5px;border-radius:3px;background:#cfd6d3;margin:0 auto}
-.status{margin:2px 14px 8px;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14px;display:flex;gap:10px;align-items:center}
+.search{position:relative;margin:2px 14px 8px}
+.search input{width:100%;font-size:16px;padding:12px 40px 12px 14px;border:0;border-radius:12px;background:var(--soft);color:var(--ink)}
+.search input:focus{outline:2px solid var(--brand);background:#fff}
+.search input::-webkit-search-cancel-button{display:none}
+.search .clr{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:50%;background:#dfe5e2;color:var(--ink);font-size:15px;cursor:pointer;display:none}
+.search.has .clr{display:block}
+.status{margin:0 14px 8px;padding:9px 12px;border-radius:12px;background:var(--soft);font-size:14px;display:flex;gap:10px;align-items:center}
 .status b{font-variant-numeric:tabular-nums}
-.rng{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:0 14px 8px;font-size:13px;color:var(--mute)}
+.rng{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:0 14px 6px;font-size:13px;color:var(--mute)}
 .rng input{width:100%;accent-color:var(--brand);height:28px}
 .rng b{color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:600 13px inherit;font-family:inherit;color:var(--ink);display:flex;gap:6px;align-items:center;cursor:pointer}
 .chip[aria-pressed=false]{opacity:.4}
+.sheet.searching .rng,.sheet.searching .chips,.sheet.searching .status{display:none}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
-.scroll-area{overflow-y:auto;border-top:1px solid var(--line);flex:1}
-#list{list-style:none;margin:0;padding:0 8px 4px}
-#list li{display:grid;grid-template-columns:12px 1fr auto;gap:2px 10px;padding:11px 8px;border-bottom:1px solid var(--soft);cursor:pointer}
-#list .nm{font-weight:600}
-#list .d{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
-#list .meta{grid-column:2/4;font-size:12.5px;color:var(--mute)}
+.scroll-area{overflow-y:auto;border-top:1px solid var(--line);flex:1;overscroll-behavior:contain}
+.sec{font-size:12.5px;font-weight:700;color:var(--mute);padding:12px 16px 4px;margin:0}
+.sec small{font-weight:400}
+.list{list-style:none;margin:0;padding:0 8px 4px}
+.list li{display:grid;grid-template-columns:12px 1fr auto;gap:2px 10px;padding:11px 8px;border-bottom:1px solid var(--soft);cursor:pointer;align-items:start}
+.list .nm{font-weight:600}
+.list .d{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.list .meta{grid-column:2/3;font-size:12.5px;color:var(--mute)}
+.list .act{grid-column:3;grid-row:1/3;align-self:center}
+.list li.msg{cursor:default;display:block;color:var(--mute);font-size:13px}
+.pinit{border:0;border-radius:999px;background:var(--pin);color:#fff;font:700 13px inherit;font-family:inherit;padding:8px 13px;cursor:pointer;white-space:nowrap;min-height:36px}
+.pinned{font-size:12.5px;font-weight:700;color:var(--brand);white-space:nowrap}
 .bat{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:6px;color:#fff;white-space:nowrap}
 .foot{font-size:11.5px;color:var(--mute);padding:10px 14px 16px}
 /* popups */
 .leaflet-popup-content{margin:12px 14px;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .pop h3{margin:0 0 4px;font-size:15px}.pop p{margin:3px 0;color:#444}
-.pop a,.pop button{display:inline-block;margin-top:8px;font:600 14px inherit;font-family:inherit;color:var(--brand);background:none;border:0;padding:0;cursor:pointer;text-decoration:none}
-.pop button.del{color:var(--bad);margin-left:14px}
+.pop .acts{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.pop a,.pop .lnk{font:600 14px inherit;font-family:inherit;color:var(--brand);background:none;border:0;padding:0;cursor:pointer;text-decoration:none}
+.pop .del{color:var(--bad)}
 .home-pin{background:var(--brand);color:#fff;border:3px solid #fff;border-radius:50%;box-shadow:0 1px 6px rgba(0,0,0,.35);display:grid;place-items:center;font-size:15px}
 .me-pin{background:#1a73e8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 7px rgba(26,115,232,.25)}
-/* add-spot dialog */
-.toast{position:fixed;z-index:800;left:50%;transform:translateX(-50%);top:calc(var(--st) + 72px);background:var(--ink);color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;display:none;max-width:86vw;text-align:center}
+.toast{position:fixed;z-index:800;left:50%;transform:translateX(-50%);top:calc(var(--st) + 12px);background:var(--ink);color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;display:none;max-width:70vw;text-align:center}
+/* pin dialog */
 .dlg{position:fixed;z-index:900;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end}
 .dlg.open{display:flex}
-.dlg form{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--sb));display:grid;gap:12px}
+.dlg form{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--sb));display:grid;gap:12px;max-height:85vh;overflow-y:auto}
 .dlg h2{margin:0;font-size:18px}
 .dlg input,.dlg select{font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px;width:100%;background:#fff;color:var(--ink)}
 .dlg .row{display:flex;gap:10px}
-.dlg button{flex:1;font:600 16px inherit;font-family:inherit;padding:13px;border-radius:12px;border:0;cursor:pointer}
-.dlg .ok{background:var(--brand);color:#fff}.dlg .no{background:var(--soft);color:var(--ink)}
-.dlg form{max-height:85vh;overflow-y:auto}
-.dlg .step{display:grid;gap:10px}.dlg [hidden]{display:none!important}
-.dlg .find{flex:none;padding:0 18px}
-.hint{margin:0;font-size:13px;color:var(--mute)}
-.results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.results li button{width:100%;text-align:left;background:var(--soft);color:var(--ink);padding:11px 12px;border-radius:12px;font:15px/1.35 inherit;font-family:inherit;display:grid;gap:2px}
-.results li b{font-weight:600}.results li span{font-size:12.5px;color:var(--mute)}
-.dlg .link{background:none;color:var(--brand);padding:6px 0;text-align:left;font-size:14px;flex:none}
+.dlg .row button{flex:1;font:600 16px inherit;font-family:inherit;padding:13px;border-radius:12px;border:0;cursor:pointer}
+.dlg .ok{background:var(--pin);color:#fff}.dlg .no{background:var(--soft);color:var(--ink)}
 .picked{margin:0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14px}
 .legend{background:#fff;padding:8px 10px;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.18);font-size:11.5px;line-height:1.5}
 .legend i{display:inline-block;width:16px;border-top:3px dashed;vertical-align:middle;margin-right:5px}
-.leaflet-top.leaflet-left{top:calc(var(--st) + 62px)}
+.leaflet-top.leaflet-left{top:var(--st)}
 @media(min-width:900px){
- .sheet{left:12px;right:auto;bottom:12px;width:380px;border-radius:18px;max-height:calc(100vh - 100px)}
+ .sheet{left:12px;right:auto;bottom:12px;width:390px;border-radius:18px;height:auto;max-height:calc(100vh - 24px)}
  .sheet.min{transform:none}
- .top{right:auto;width:380px}
+ .leaflet-top.leaflet-left{left:410px}
 }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div class="top"><input id="q" type="search" placeholder="Search coffee, thrift, H-E-B…" aria-label="Search places"></div>
 <div class="fab">
   <button id="track" type="button" aria-label="Track my location" title="Track me">◎</button>
   <button id="home" type="button" aria-label="Back to home" title="Home">⌂</button>
-  <button id="add" type="button" aria-label="Add a spot" title="Add a spot">＋</button>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
-<section class="sheet min" id="sheet" aria-label="Places and range">
+<section class="sheet min" id="sheet" aria-label="Search, places and range">
   <button class="grab" id="grab" type="button" aria-label="Show or hide the list"><span></span></button>
+  <form class="search" id="searchForm" role="search">
+    <input id="q" type="search" placeholder="Search pins or any Austin place" aria-label="Search pins or places" autocomplete="off" enterkeyhint="search">
+    <button class="clr" id="clr" type="button" aria-label="Clear search">✕</button>
+  </form>
   <div class="status" id="status">Tap ◎ to see how far you are from home.</div>
   <label class="rng">Range <input id="rng" type="range" min="8" max="34" step="1" value="21"> <b id="rngv">21 mi</b></label>
   <div class="chips" id="chips"></div>
-  <div class="scroll-area"><ul id="list"></ul>
-  <div class="foot">Battery % = round trip by road ÷ your range setting. Cold weather, top speed and the uphill ride home cut range. Default 21 mi is the E3 Pro owner-reported average. Pins marked “approx.” are hand-placed.</div></div>
+  <div class="scroll-area" id="scroll">
+    <div id="pinsBox"><p class="sec" id="pinsHead" hidden>Your pins</p><ul class="list" id="list"></ul></div>
+    <div id="webBox" hidden><p class="sec">Places nearby <small id="webNote"></small></p><ul class="list" id="web"></ul></div>
+    <div class="foot">Battery % = round trip by road ÷ your range setting. Cold weather, top speed and the uphill ride home cut range. Default 21 mi is the E3 Pro owner-reported average. Press and hold the map to drop a pin anywhere. Pins marked “approx.” are hand-placed.</div>
+  </div>
 </section>
 
 <div class="dlg" id="dlg">
-  <form id="addForm" novalidate>
-    <h2 id="dlgTitle">Add a spot</h2>
-    <div id="findStep" class="step">
-      <div class="row"><input id="spotQuery" type="search" placeholder="Business name or address" autocomplete="off" enterkeyhint="search"><button type="button" class="ok find" id="findBtn">Search</button></div>
-      <p class="hint" id="findMsg">Searches the Austin area. Try “Epoch Coffee” or “1600 S Congress”.</p>
-      <ul class="results" id="results"></ul>
-      <button type="button" class="link" id="pinInstead">Can’t find it? Drop a pin on the map instead</button>
-    </div>
-    <div id="saveStep" class="step" hidden>
-      <p class="picked" id="picked"></p>
-      <input id="spotName" placeholder="Name (e.g. Work, a friend’s place)" maxlength="60">
-      <select id="spotCat"></select>
-    </div>
-    <div class="row"><button type="button" class="no" id="cancel">Cancel</button><button type="submit" class="ok" id="saveBtn" hidden>Save</button></div>
+  <form id="pinForm" novalidate>
+    <h2>Pin it!</h2>
+    <p class="picked" id="picked"></p>
+    <input id="spotName" placeholder="Name (e.g. Work, a friend’s place)" maxlength="60" aria-label="Pin name">
+    <select id="spotCat" aria-label="Category"></select>
+    <div class="row"><button type="button" class="no" id="cancel">Cancel</button><button type="submit" class="ok">Save pin</button></div>
   </form>
 </div>
 
@@ -131,7 +130,7 @@ body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-seri
 const HOME=[30.17543,-97.79865];
 const MI=1609.34, ROAD=1.25;
 const CATS={
-  mine:{label:'My spots',color:'#e0457b'},
+  mine:{label:'My pins',color:'#e0457b'},
   coffee:{label:'Coffee',color:'#8b5a2b'},
   craft:{label:'Craft',color:'#c2185b'},
   thrift:{label:'Thrift',color:'#7b3fbf'},
@@ -167,19 +166,22 @@ const BASE=[
  {n:'Lady Bird Lake (S 1st bridge)',c:'fun',a:'S 1st St bridge',ll:[30.2622,-97.7505],road:7.8,approx:1,t:'No e-scooters on the hike-and-bike trail; bridges are OK'}
 ];
 const RINGS=[{mi:2,label:'2 mi · errands',color:'#1f9d55'},{mi:4,label:'4 mi · easy trip',color:'#d98e04'},{mi:6,label:'6 mi · full charge',color:'#d64545'}];
+const BBOX=[-98.05,30.0,-97.5,30.52]; // Austin area: minLon,minLat,maxLon,maxLat
 
 const $=id=>document.getElementById(id);
 const hav=(a,b)=>{const r=x=>x*Math.PI/180,R=3958.8,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const toast=(m,ms=2600)=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);if(ms)toast.h=setTimeout(()=>t.style.display='none',ms)};
+const roadMi=ll=>hav(HOME,ll)*ROAD;
+const mobile=()=>innerWidth<900;
 
 let range=store.get('range',21);
 let mine=store.get('mySpots',[]);
 const on=new Set(Object.keys(CATS));
 let P=[];
 
-const map=L.map('map',{zoomControl:false,attributionControl:true}).setView(HOME,12);
+const map=L.map('map',{zoomControl:false,tapHold:true}).setView(HOME,12);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
 RINGS.forEach(r=>L.circle(HOME,{radius:r.mi*MI,color:r.color,weight:2,dashArray:'6 6',fillOpacity:.03,interactive:false}).addTo(map));
 const reach=L.circle(HOME,{radius:1,color:'#0f6b5c',weight:3,fill:false,interactive:false}).addTo(map);
@@ -192,38 +194,133 @@ lg.addTo(map);
 const layer=L.layerGroup().addTo(map);
 const markers={};
 const bat=road=>{const pct=Math.round(road*2/range*100);return {pct,col:pct<50?'#1f9d55':pct<80?'#d98e04':'#d64545'}};
-const gmaps=p=>p.c==='mine'?`https://www.google.com/maps/dir/?api=1&destination=${p.ll[0]},${p.ll[1]}&travelmode=bicycling`:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.a.replace(/\(.*\)/,'')+', Austin, TX')+'&travelmode=bicycling';
-const popup=p=>{const b=bat(p.road);const mins=Math.round(p.road/13*60);return `<div class="pop"><h3>${esc(p.n)}</h3>${p.a?`<p>${esc(p.a)}${p.approx?' <em>(approx.)</em>':''}</p>`:''}<p><b>${p.road.toFixed(1)} mi</b> by road · ~${mins} min each way</p><p>Round trip: <span class="bat" style="background:${b.col}">${b.pct}% battery</span></p>${p.t?`<p>⚠ ${esc(p.t)}</p>`:''}<a href="${gmaps(p)}" target="_blank" rel="noopener">Bike directions →</a>${p.c==='mine'?`<button class="del" data-del="${esc(p.id)}" type="button">Delete</button>`:''}</div>`};
+const dirLink=(name,addr,ll)=>addr&&!/^~/.test(addr)?'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent((name?name+', ':'')+addr.replace(/\(.*\)/,'').split(' · ')[0]+', Austin, TX')+'&travelmode=bicycling':`https://www.google.com/maps/dir/?api=1&destination=${ll[0]},${ll[1]}&travelmode=bicycling`;
+const tripHTML=road=>{const b=bat(road);return `<p><b>${road.toFixed(1)} mi</b> by road · ~${Math.round(road/13*60)} min each way</p><p>Round trip: <span class="bat" style="background:${b.col}">${b.pct}% battery</span></p>`};
+const popup=p=>`<div class="pop"><h3>${esc(p.n)}</h3>${p.a?`<p>${esc(p.a)}${p.approx?' <em>(approx.)</em>':''}</p>`:''}${tripHTML(p.road)}${p.t?`<p>⚠ ${esc(p.t)}</p>`:''}<div class="acts"><a href="${dirLink(p.c==='mine'?'':p.n,p.c==='mine'?'':p.a,p.ll)}" target="_blank" rel="noopener">Bike directions →</a>${p.c==='mine'?`<button class="lnk del" data-del="${esc(p.id)}" type="button">Delete pin</button>`:''}</div></div>`;
 
 function build(){
-  P=[...BASE.map((p,i)=>({...p,id:'b'+i})),...mine.map(m=>({...m,c:'mine',road:+(hav(HOME,m.ll)*ROAD).toFixed(1)}))].sort((a,b)=>a.road-b.road);
-  layer.clearLayers();
+  P=[...BASE.map((p,i)=>({...p,id:'b'+i})),...mine.map(m=>({...m,c:'mine',road:+roadMi(m.ll).toFixed(1)}))].sort((a,b)=>a.road-b.road);
   for(const k in markers)delete markers[k];
   P.forEach(p=>{
     const m=L.circleMarker(p.ll,{radius:p.c==='mine'?10:8,color:'#fff',weight:2,fillColor:CATS[p.c].color,fillOpacity:1});
-    m.bindPopup(()=>popup(p));
-    markers[p.id]=m;
+    m.bindPopup(()=>popup(p));markers[p.id]=m;
   });
   render();
 }
+const query=()=>$('q').value.trim();
 function render(){
-  const s=$('q').value.trim().toLowerCase();
+  const s=query().toLowerCase();
   const vis=P.filter(p=>on.has(p.c)&&(!s||(p.n+' '+(p.a||'')+' '+CATS[p.c].label).toLowerCase().includes(s)));
   layer.clearLayers();vis.forEach(p=>layer.addLayer(markers[p.id]));
-  $('list').innerHTML=vis.length?vis.map(p=>{const b=bat(p.road);return `<li data-id="${esc(p.id)}"><span class="dot" style="background:${CATS[p.c].color};margin-top:6px"></span><span class="nm">${esc(p.n)}</span><span class="d">${p.road.toFixed(1)} mi</span><span class="meta">${esc(p.a||'Saved spot')} · round trip <span class="bat" style="background:${b.col}">${b.pct}%</span></span></li>`}).join(''):'<li style="cursor:default"><span></span><span class="meta">Nothing matches. Try another word or turn a category back on.</span></li>';
+  $('pinsHead').hidden=!s;
+  $('list').innerHTML=vis.length?vis.map(p=>{const b=bat(p.road);return `<li data-id="${esc(p.id)}"><span class="dot" style="background:${CATS[p.c].color};margin-top:6px"></span><span class="nm">${esc(p.n)}</span><span class="d">${p.road.toFixed(1)} mi</span><span class="meta">${esc(p.a||'Saved pin')} · round trip <span class="bat" style="background:${b.col}">${b.pct}%</span></span></li>`}).join('')
+    :`<li class="msg">${s?'None of your pins match.':'Nothing to show. Turn a category back on.'}</li>`;
+  if(web.length)renderWeb();
 }
 
 $('chips').innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="true"><span class="dot" style="background:${v.color}"></span>${v.label}</button>`).join('');
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;on.has(k)?on.delete(k):on.add(k);b.setAttribute('aria-pressed',on.has(k));render()});
-$('q').addEventListener('input',()=>{render();if($('q').value)$('sheet').classList.remove('min')});
 $('grab').addEventListener('click',()=>$('sheet').classList.toggle('min'));
 $('list').addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const p=P.find(x=>x.id===li.dataset.id);if(!p)return;
-  if(innerWidth<900)$('sheet').classList.add('min');map.flyTo(p.ll,15,{duration:.6});setTimeout(()=>markers[p.id].openPopup(),650)});
+  if(mobile())$('sheet').classList.add('min');clearPreview();map.flyTo(p.ll,15,{duration:.6});setTimeout(()=>markers[p.id].openPopup(),650)});
 
+// ---------- place search ----------
+let searchErr='';
+async function getJSON(url,ms=8000){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),ms);
+  try{const r=await fetch(url,{signal:ctl.signal,cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+  catch(e){throw new Error(e.name==='AbortError'?'timed out':(e.message||'network error'))}
+  finally{clearTimeout(t)}
+}
+const fromPhoton=j=>(j.features||[]).map(f=>{const p=f.properties||{};const street=[p.housenumber,p.street].filter(Boolean).join(' ');
+  return {name:p.name||street||'Unnamed place',addr:[p.name?street:'',p.city||p.district||''].filter(Boolean).join(', '),ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]]}});
+const fromNominatim=j=>j.map(r=>{const parts=String(r.display_name||'').split(',').map(x=>x.trim());
+  let rest=parts.slice(1);if(/^\d+[A-Za-z]?$/.test(rest[0]||'')&&rest[1])rest=[rest[0]+' '+rest[1],...rest.slice(2)];return {name:r.name||parts[0],addr:rest.filter(x=>!/County$|^Texas$|^United States$|^\d{5}$/.test(x)).slice(0,2).join(', '),ll:[+r.lat,+r.lon]}});
+async function findPlaces(q){
+  const enc=encodeURIComponent(q),errs=[];
+  const tries=[
+    ['Photon',`https://photon.komoot.io/api/?q=${enc}&lat=${HOME[0]}&lon=${HOME[1]}&limit=15`,fromPhoton],
+    ['Nominatim',`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&viewbox=${BBOX[0]},${BBOX[3]},${BBOX[2]},${BBOX[1]}&bounded=1&q=${enc}`,fromNominatim],
+    ['Nominatim (wide)',`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&q=${enc}${/austin|tx|texas/i.test(q)?'':'%2C%20Austin%2C%20TX'}`,fromNominatim]
+  ];
+  for(const [name,url,parse] of tries){
+    try{
+      const res=parse(await getJSON(url)).filter(p=>isFinite(p.ll[0])&&isFinite(p.ll[1])&&hav(HOME,p.ll)<40);
+      if(res.length){searchErr='';return res}
+      errs.push(name+': 0 nearby');
+    }catch(e){errs.push(name+': '+e.message)}
+  }
+  searchErr=errs.join(' · ');return [];
+}
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
+const savedMatch=r=>P.find(p=>{const d=hav(p.ll,r.ll);if(d<0.012)return true;if(d>0.08)return false;const a=norm(p.n),b=norm(r.name);const w=b.split(' ')[0];return a&&b&&(a.includes(b)||b.includes(a)||(w.length>3&&a.includes(w)))});
+
+let web=[],seq=0,timer=null;const cache=new Map();
+async function searchWeb(q){
+  const my=++seq;$('webBox').hidden=false;
+  if(cache.has(q.toLowerCase())){web=cache.get(q.toLowerCase());$('webNote').textContent='';renderWeb();return}
+  $('webNote').textContent='· searching…';if(!web.length)$('web').innerHTML='';
+  let res=[];try{res=await findPlaces(q)}catch(e){searchErr=e.message||String(e)}
+  if(my!==seq)return;
+  res=res.sort((a,b)=>hav(HOME,a.ll)-hav(HOME,b.ll)).filter((p,i,a)=>a.findIndex(x=>hav(x.ll,p.ll)<0.03&&x.name===p.name)===i).slice(0,10);
+  if(res.length)cache.set(q.toLowerCase(),res);
+  web=res;$('webNote').textContent=res.length?'· closest first':'';renderWeb();
+}
+function renderWeb(){
+  if(!web.length){$('web').innerHTML=`<li class="msg">No places found. Try fewer words or add the street. You can also press and hold the map to drop a pin.${searchErr?`<br><small>(${esc(searchErr)})</small>`:''}</li>`;return}
+  $('web').innerHTML=web.map((r,i)=>{const road=roadMi(r.ll),b=bat(road),s=savedMatch(r);
+    return `<li data-w="${i}"><span class="dot" style="background:#fff;border:2px solid ${s?'var(--brand)':'var(--pin)'};margin-top:5px"></span><span class="nm">${esc(r.name)}</span><span class="act">${s?'<span class="pinned">✓ Pinned</span>':`<button class="pinit" type="button" data-pin="${i}">Pin it!</button>`}</span><span class="meta">${esc(r.addr||'Austin area')} · ${road.toFixed(1)} mi · round trip <span class="bat" style="background:${b.col}">${b.pct}%</span></span></li>`}).join('');
+}
+const setSearching=()=>{const q=query();$('searchForm').classList.toggle('has',!!q);$('sheet').classList.toggle('searching',!!q);if(!q){seq++;web=[];$('webBox').hidden=true;clearPreview()}};
+$('q').addEventListener('focus',()=>$('sheet').classList.remove('min'));
+$('q').addEventListener('input',()=>{setSearching();render();clearTimeout(timer);const q=query();if(q.length>=3)timer=setTimeout(()=>searchWeb(q),800)});
+$('searchForm').addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);const q=query();if(q.length>=2){searchWeb(q);$('q').blur()}});
+$('clr').addEventListener('click',()=>{$('q').value='';setSearching();render();$('q').focus()});
+
+// preview a search result on the map
+let preview=null;
+const clearPreview=()=>{if(preview){preview.remove();preview=null}};
+function showResult(i){
+  const r=web[i];if(!r)return;const s=savedMatch(r);
+  if(mobile())$('sheet').classList.add('min');clearPreview();
+  if(s){map.flyTo(s.ll,15,{duration:.6});setTimeout(()=>{markers[s.id].addTo(layer);markers[s.id].openPopup()},650);return}
+  const road=roadMi(r.ll);
+  preview=L.circleMarker(r.ll,{radius:10,color:'#e0457b',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(map)
+    .bindPopup(`<div class="pop"><h3>${esc(r.name)}</h3>${r.addr?`<p>${esc(r.addr)}</p>`:''}${tripHTML(road)}<div class="acts"><button class="pinit" type="button" data-pinweb="${i}">Pin it!</button><a href="${dirLink(r.name,r.addr,r.ll)}" target="_blank" rel="noopener">Bike directions →</a></div></div>`);
+  map.flyTo(r.ll,15,{duration:.6});setTimeout(()=>preview&&preview.openPopup(),650);
+}
+$('web').addEventListener('click',e=>{const pb=e.target.closest('[data-pin]');if(pb){const r=web[+pb.dataset.pin];openPin(r.name,r.addr,r.ll);return}
+  const li=e.target.closest('li[data-w]');if(li)showResult(+li.dataset.w)});
+
+// ---------- pin dialog (from search result or long-press) ----------
+let pending=null;
+$('spotCat').innerHTML='<option value="">Category: just a pin</option>'+Object.entries(CATS).filter(([k])=>k!=='mine').map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
+function openPin(name,addr,ll){
+  pending={addr:addr||'',ll:[+(+ll[0]).toFixed(5),+(+ll[1]).toFixed(5)]};
+  $('picked').textContent=(addr?addr+' · ':name?'':'Dropped pin · ')+roadMi(ll).toFixed(1)+' mi from home by road';
+  $('spotName').value=(name||'').slice(0,60);$('spotCat').value='';
+  const g=/coffee|cafe|espresso/i.test(name||'')?'coffee':/thrift|goodwill|vintage|resale/i.test(name||'')?'thrift':/michaels|hobby lobby|joann|yarn|craft|art supply/i.test(name||'')?'craft':/h-e-b|heb|grocery|market|whole foods|trader joe|sprouts/i.test(name||'')?'grocery':/park|trail|greenbelt/i.test(name||'')?'fun':'';
+  $('spotCat').value=g;
+  $('dlg').classList.add('open');setTimeout(()=>{if(!name)$('spotName').focus()},60);
+}
+const closePin=()=>{$('dlg').classList.remove('open');pending=null};
+$('cancel').addEventListener('click',closePin);
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))closePin()});
+$('pinForm').addEventListener('submit',e=>{e.preventDefault();if(!pending)return;
+  const n=$('spotName').value.trim();if(!n){$('spotName').focus();return}
+  const kind=$('spotCat').value;
+  const spot={id:'m'+Date.now(),n,ll:pending.ll,a:[pending.addr,kind?CATS[kind].label:''].filter(Boolean).join(' · ')};
+  mine.push(spot);store.set('mySpots',mine);closePin();clearPreview();map.closePopup();build();
+  if(mobile())$('sheet').classList.add('min');
+  map.flyTo(spot.ll,15,{duration:.6});toast('Pinned “'+n+'”');setTimeout(()=>markers[spot.id]&&markers[spot.id].openPopup(),700)});
+map.on('contextmenu',e=>openPin('','',[e.latlng.lat,e.latlng.lng]));
+map.getContainer().addEventListener('click',e=>{
+  const pw=e.target.closest('[data-pinweb]');if(pw){const r=web[+pw.dataset.pinweb];if(r)openPin(r.name,r.addr,r.ll);return}
+  const d=e.target.closest('[data-del]');if(!d)return;mine=mine.filter(m=>m.id!==d.dataset.del);store.set('mySpots',mine);map.closePopup();build();toast('Pin deleted')});
+
+// ---------- range + live tracking ----------
 const setRange=()=>{range=+$('rng').value;$('rngv').textContent=range+' mi';reach.setRadius(range/2/ROAD*MI);store.set('range',range);render();updateStatus()};
 $('rng').value=range;$('rng').addEventListener('input',setRange);
-
-// live tracking
 let watch=null,me=null,meLL=null;
 function updateStatus(){
   if(!meLL){$('status').innerHTML=watch!=null?'Finding you…':'Tap ◎ to see how far you are from home.';return}
@@ -244,71 +341,7 @@ $('track').addEventListener('click',()=>{
 });
 $('home').addEventListener('click',()=>map.flyTo(HOME,14,{duration:.6}));
 
-// add a spot: search by name/address, or drop a pin
-let adding=false,pendingLL=null,pendingAddr='',found=[];
-$('spotCat').innerHTML='<option value="">Category: just a spot</option>'+Object.entries(CATS).filter(([k])=>k!=='mine').map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
-const showStep=save=>{$('findStep').hidden=save;$('saveStep').hidden=!save;$('saveBtn').hidden=!save;$('dlgTitle').textContent=save?'Save this spot':'Add a spot'};
-const openDlg=save=>{showStep(save);$('dlg').classList.add('open');setTimeout(()=>(save?$('spotName'):$('spotQuery')).focus(),60)};
-const closeDlg=()=>{$('dlg').classList.remove('open');$('addForm').reset();$('results').innerHTML='';$('findMsg').textContent='Searches the Austin area. Try “Epoch Coffee” or “1600 S Congress”.';adding=false;pendingLL=null;pendingAddr='';$('add').classList.remove('on');$('toast').style.display='none'};
-$('add').addEventListener('click',()=>{if(adding){closeDlg();return}openDlg(false)});
-$('pinInstead').addEventListener('click',()=>{$('dlg').classList.remove('open');adding=true;$('add').classList.add('on');toast('Tap the map where you want the spot',0)});
-map.on('click',e=>{if(!adding)return;pendingLL=[+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)];pendingAddr='';$('toast').style.display='none';
-  $('picked').textContent='Dropped pin · '+(hav(HOME,pendingLL)*ROAD).toFixed(1)+' mi from home by road';openDlg(true)});
-
-const BBOX=[-98.05,30.0,-97.5,30.52]; // Austin area: minLon,minLat,maxLon,maxLat
-const fromPhoton=j=>(j.features||[]).map(f=>{const p=f.properties||{};const street=[p.housenumber,p.street].filter(Boolean).join(' ');
-  return {name:p.name||street||'Unnamed place',addr:[p.name?street:'',p.city||p.district||''].filter(Boolean).join(', '),ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]]}});
-const fromNominatim=j=>j.map(r=>{const parts=String(r.display_name||'').split(',').map(x=>x.trim());
-  let rest=parts.slice(1);if(/^\d+[A-Za-z]?$/.test(rest[0]||'')&&rest[1])rest=[rest[0]+' '+rest[1],...rest.slice(2)];return {name:r.name||parts[0],addr:rest.filter(x=>!/County$|^Texas$|^United States$|^\d{5}$/.test(x)).slice(0,2).join(', '),ll:[+r.lat,+r.lon]}});
-let searchErr='';
-async function getJSON(url,ms=8000){
-  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),ms);
-  try{const r=await fetch(url,{signal:ctl.signal,cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
-  catch(e){throw new Error(e.name==='AbortError'?'timed out':(e.message||'network error'))}
-  finally{clearTimeout(t)}
-}
-async function findPlaces(q){
-  const enc=encodeURIComponent(q),errs=[];
-  const tries=[
-    ['Photon',`https://photon.komoot.io/api/?q=${enc}&lat=${HOME[0]}&lon=${HOME[1]}&limit=15`,fromPhoton],
-    ['Nominatim',`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&viewbox=${BBOX[0]},${BBOX[3]},${BBOX[2]},${BBOX[1]}&bounded=1&q=${enc}`,fromNominatim],
-    ['Nominatim (wide)',`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=15&q=${enc}${/austin|tx|texas/i.test(q)?'':'%2C%20Austin%2C%20TX'}`,fromNominatim]
-  ];
-  for(const [name,url,parse] of tries){
-    try{
-      const res=parse(await getJSON(url)).filter(p=>isFinite(p.ll[0])&&isFinite(p.ll[1])&&hav(HOME,p.ll)<40);
-      if(res.length){searchErr='';return res}
-      errs.push(name+': 0 nearby');
-    }catch(e){errs.push(name+': '+e.message)}
-  }
-  searchErr=errs.join(' · ');return [];
-}
-async function runSearch(){
-  const q=$('spotQuery').value.trim();if(q.length<2){$('findMsg').textContent='Type a business name or address.';return}
-  $('findMsg').textContent='Searching…';$('results').innerHTML='';$('findBtn').disabled=true;
-  try{
-    found=(await findPlaces(q)).sort((a,b)=>hav(HOME,a.ll)-hav(HOME,b.ll)).filter((p,i,a)=>a.findIndex(x=>hav(x.ll,p.ll)<0.03&&x.name===p.name)===i).slice(0,10);
-    if(!found.length){$('findMsg').textContent='No matches. Try fewer words, add the street, or drop a pin instead.'+(searchErr?' ('+searchErr+')':'');return}
-    $('findMsg').textContent='Closest matches first. Tap one:';
-    $('results').innerHTML=found.map((p,i)=>`<li><button type="button" data-i="${i}"><b>${esc(p.name)}</b><span>${esc(p.addr||'Austin area')} · ${(hav(HOME,p.ll)*ROAD).toFixed(1)} mi by road</span></button></li>`).join('');
-  }catch(e){$('findMsg').textContent='Search hit an error ('+(e.message||e)+'). Drop a pin instead for now.'}
-  finally{$('findBtn').disabled=false}
-}
-$('findBtn').addEventListener('click',runSearch);
-$('results').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const p=found[+b.dataset.i];
-  pendingLL=[+p.ll[0].toFixed(5),+p.ll[1].toFixed(5)];pendingAddr=p.addr||'';
-  $('spotName').value=p.name.slice(0,60);$('picked').textContent=(p.addr?p.addr+' · ':'')+(hav(HOME,p.ll)*ROAD).toFixed(1)+' mi from home by road';openDlg(true)});
-$('cancel').addEventListener('click',closeDlg);
-$('addForm').addEventListener('submit',e=>{e.preventDefault();
-  if($('saveStep').hidden){runSearch();return}
-  const n=$('spotName').value.trim();if(!n){$('spotName').focus();return}if(!pendingLL)return;
-  const kind=$('spotCat').value;const label=kind?CATS[kind].label:'';
-  const spot={id:'m'+Date.now(),n,ll:pendingLL,a:[pendingAddr,label].filter(Boolean).join(' · ')};
-  mine.push(spot);store.set('mySpots',mine);closeDlg();build();map.flyTo(spot.ll,15,{duration:.6});toast('Saved “'+n+'”');setTimeout(()=>markers[spot.id]&&markers[spot.id].openPopup(),700)});
-map.getContainer().addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const id=b.dataset.del;mine=mine.filter(m=>m.id!==id);store.set('mySpots',mine);map.closePopup();build();toast('Spot deleted')});
-
 build();setRange();
-
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>
